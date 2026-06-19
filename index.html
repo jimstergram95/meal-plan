@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Meal Plan">
+<meta name="theme-color" content="#0f1115">
+<title>Carb Cycling Meal Plan</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --surface: #181b22;
+    --surface-2: #20242e;
+    --line: #2c313d;
+    --text: #e8eaed;
+    --muted: #969ba8;
+    --low: #5ec4a0;
+    --low-soft: #1d2d28;
+    --high: #f0a04b;
+    --high-soft: #2e2519;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    line-height: 1.5;
+    padding: 16px;
+    max-width: 640px;
+    margin: 0 auto;
+    -webkit-font-smoothing: antialiased;
+  }
+  header { padding: 12px 4px 18px; }
+  h1 { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; }
+  .sub { color: var(--muted); font-size: 0.85rem; margin-top: 4px; }
+
+  .toggle {
+    display: flex; background: var(--surface);
+    border-radius: 14px; padding: 5px; margin-bottom: 8px;
+    border: 1px solid var(--line);
+  }
+  .toggle button {
+    flex: 1; border: none; background: transparent; color: var(--muted);
+    font-size: 0.95rem; font-weight: 600; padding: 11px;
+    border-radius: 10px; cursor: pointer; transition: all 0.15s;
+  }
+  .toggle button.active-low { background: var(--low-soft); color: var(--low); }
+  .toggle button.active-high { background: var(--high-soft); color: var(--high); }
+
+  .filter {
+    display: flex; gap: 6px; margin-bottom: 16px; align-items: center;
+    font-size: 0.78rem;
+  }
+  .filter .lbl { color: var(--muted); flex-shrink: 0; }
+  .filter button {
+    border: 1px solid var(--line); background: var(--surface);
+    color: var(--muted); padding: 6px 11px; border-radius: 20px;
+    cursor: pointer; font-size: 0.76rem; font-weight: 600;
+  }
+  .filter button.on { background: var(--text); color: var(--bg); border-color: var(--text); }
+
+  .targets { display: flex; gap: 6px; margin-bottom: 18px; font-size: 0.78rem; }
+  .targets .chip {
+    flex: 1; background: var(--surface); border: 1px solid var(--line);
+    border-radius: 10px; padding: 8px 6px; text-align: center;
+  }
+  .targets .chip .val { font-weight: 700; font-size: 0.95rem; display: block; }
+  .targets .chip .lbl { color: var(--muted); font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.04em; }
+
+  .meal {
+    background: var(--surface); border: 1px solid var(--line);
+    border-radius: 14px; margin-bottom: 12px; overflow: hidden;
+  }
+  .meal-head { display: flex; align-items: center; gap: 12px; padding: 16px; cursor: pointer; user-select: none; }
+  .meal-head:active { background: var(--surface-2); }
+  .meal-num {
+    width: 34px; height: 34px; flex-shrink: 0; border-radius: 9px;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 0.9rem;
+  }
+  .low .meal-num { background: var(--low-soft); color: var(--low); }
+  .high .meal-num { background: var(--high-soft); color: var(--high); }
+  .meal-title { flex: 1; }
+  .meal-title .name { font-weight: 600; font-size: 1rem; }
+  .meal-title .macros { color: var(--muted); font-size: 0.78rem; margin-top: 2px; }
+  .chev { color: var(--muted); transition: transform 0.2s; flex-shrink: 0; font-size: 0.8rem; }
+  .meal.open .chev { transform: rotate(90deg); }
+
+  .meal-body { display: none; padding: 0 16px 16px; border-top: 1px solid var(--line); margin-top: -1px; }
+  .meal.open .meal-body { display: block; }
+
+  .base { background: var(--surface-2); border-radius: 10px; padding: 12px; margin: 14px 0; }
+  .base .recipe { font-size: 0.9rem; }
+  .base .mac-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px; font-size: 0.75rem; color: var(--muted); }
+  .base .mac-row b { color: var(--text); }
+
+  .swap-group { margin-top: 16px; }
+  .swap-group h4 { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin-bottom: 8px; }
+  .swap {
+    display: flex; justify-content: space-between; align-items: baseline; gap: 10px;
+    padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 0.85rem;
+  }
+  .swap:last-child { border-bottom: none; }
+  .swap .opt { flex: 1; }
+  .swap .opt .tag {
+    display: inline-block; font-size: 0.6rem; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.04em; padding: 1px 6px; border-radius: 5px; margin-left: 6px;
+    vertical-align: middle;
+  }
+  .tag.nocook { background: var(--low-soft); color: var(--low); }
+  .tag.kettle { background: #1c2733; color: #6fb4e0; }
+  .tag.stove { background: var(--high-soft); color: var(--high); }
+  .swap .mac { color: var(--muted); font-size: 0.72rem; text-align: right; flex-shrink: 0; white-space: nowrap; }
+  .low .swap .mac b { color: var(--low); }
+  .high .swap .mac b { color: var(--high); }
+  .swap.dim { display: none; }
+
+  .note {
+    font-size: 0.78rem; color: var(--muted); background: var(--surface);
+    border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin-top: 4px;
+  }
+  .note b { color: var(--text); }
+  footer { color: var(--muted); font-size: 0.72rem; text-align: center; padding: 24px 0 8px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Carb Cycling Plan</h1>
+  <div class="sub">Cutting · TDEE 2727 · low-effort first · tap a meal for swaps</div>
+</header>
+
+<div class="toggle">
+  <button id="btnLow" class="active-low" onclick="showDay('low')">Low Carb Day</button>
+  <button id="btnHigh" onclick="showDay('high')">High Carb Day</button>
+</div>
+
+<div class="filter">
+  <span class="lbl">Effort:</span>
+  <button id="fAll" class="on" onclick="setFilter('all')">All</button>
+  <button id="fNocook" onclick="setFilter('nocook')">No-cook</button>
+  <button id="fKettle" onclick="setFilter('kettle')">Microwave/kettle</button>
+</div>
+
+<div class="targets" id="targets"></div>
+<div id="meals"></div>
+<div class="note" id="dayNote"></div>
+
+<footer>Tags: <span style="color:var(--low)">No-cook</span> · <span style="color:#6fb4e0">Microwave/kettle</span> · <span style="color:var(--high)">Stove</span> &nbsp;·&nbsp; 1 egg ≈ 70 cal · 6P · 5F</footer>
+
+<script>
+// effort: "nocook" = assemble only · "kettle" = microwave/kettle · "stove" = stovetop
+const DATA = {
+  low: {
+    target: { cal: 2045, p: 176, c: 102, f: 104 },
+    note: "Comes out slightly under on calories — add ½ avo or 15g nuts somewhere to top up. Protein running a touch high is harmless on a cut.",
+    meals: [
+      {
+        name: "Egg & Avo Scramble", effort: "kettle",
+        base: "4 whole eggs (microwaved) · ½ avo · handful spinach",
+        macros: { cal: 450, p: 28, c: 8, f: 34 },
+        groups: [
+          { title: "Swap the protein base", items: [
+            ["Drained tin tuna + ½ avo + tomato", "330 cal · 40P · 4C · 17F", "nocook"],
+            ["250g cottage cheese + 30g nuts", "360 cal · 32P · 10C · 22F", "nocook"],
+            ["200g Greek yoghurt + 30g nuts + seeds", "370 cal · 22P · 12C · 26F", "nocook"],
+            ["60g biltong + ½ avo", "330 cal · 38P · 4C · 18F", "nocook"],
+            ["3 microwaved eggs + 60g smoked salmon", "340 cal · 30P · 2C · 24F", "kettle"],
+          ]},
+          { title: "Swap the fat element", items: [
+            ["15g nuts (almonds/peanuts)", "90 cal · 3P · 3C · 8F", "nocook"],
+            ["20g cheddar", "80 cal · 5P · 0C · 7F", "nocook"],
+            ["1 tbsp peanut butter", "95 cal · 4P · 3C · 8F", "nocook"],
+            ["1 tbsp olive oil drizzle", "120 cal · 0P · 0C · 14F", "nocook"],
+          ]},
+        ]
+      },
+      {
+        name: "Chicken & Veg", effort: "nocook",
+        base: "180g pre-cooked / rotisserie chicken · 2 cups veg · 100g double-cream yoghurt",
+        macros: { cal: 520, p: 58, c: 18, f: 24 },
+        groups: [
+          { title: "Swap the protein (~58g P)", items: [
+            ["2 tins tuna + 1 tbsp mayo", "350 cal · 52P · 0C · 14F", "nocook"],
+            ["180g rotisserie chicken", "300 cal · 54P · 0C · 9F", "nocook"],
+            ["200g deli ham / chicken slices", "280 cal · 50P · 2C · 8F", "nocook"],
+            ["250g cottage cheese + 1 tin tuna", "380 cal · 56P · 8C · 10F", "nocook"],
+            ["200g microwave white fish", "180 cal · 40P · 0C · 3F", "kettle"],
+          ]},
+          { title: "Swap the veg (no chopping)", items: [
+            ["Bag of pre-washed salad + dressing", "60 cal · 2P · 8C · 2F", "nocook"],
+            ["Microwave steam-bag veg", "60 cal · 4P · 12C · 0F", "kettle"],
+            ["Cherry tomatoes + cucumber", "40 cal · 2P · 8C · 0F", "nocook"],
+            ["Tin of green beans, drained", "45 cal · 2P · 9C · 0F", "nocook"],
+          ]},
+        ]
+      },
+      {
+        name: "Tuna / Mince Bowl", effort: "nocook",
+        base: "2 tins tuna · ½ avo · 30g cheddar · bag of salad + dressing",
+        macros: { cal: 545, p: 52, c: 12, f: 32 },
+        groups: [
+          { title: "Swap the protein (~50g P)", items: [
+            ["180g rotisserie chicken + 20g cheese", "390 cal · 56P · 0C · 17F", "nocook"],
+            ["1 tin salmon + ½ avo", "400 cal · 40P · 2C · 25F", "nocook"],
+            ["5 microwaved eggs + cheese", "420 cal · 35P · 2C · 30F", "kettle"],
+            ["180g lean mince (microwave-browned)", "320 cal · 50P · 0C · 14F", "kettle"],
+            ["180g lamb mince (pan)", "430 cal · 44P · 0C · 28F", "stove"],
+          ]},
+          { title: "Swap the base (no chopping)", items: [
+            ["Bag salad + olive oil", "80 cal · 2P · 6C · 6F", "nocook"],
+            ["Microwave cauli-rice pouch", "70 cal · 3P · 10C · 1F", "kettle"],
+            ["Tin of mixed beans (small)", "120 cal · 7P · 20C · 1F", "nocook"],
+            ["Cabbage fried in oil", "70 cal · 2P · 10C · 4F", "stove"],
+          ]},
+        ]
+      },
+      {
+        name: "Protein Shake", effort: "nocook",
+        base: "2 scoops whey + water (or 1 pre-made shake)",
+        macros: { cal: 240, p: 48, c: 8, f: 4 },
+        groups: [
+          { title: "Grab-and-go swaps", items: [
+            ["1 pre-made protein shake (UHT)", "230 cal · 40P · 8C · 4F", "nocook"],
+            ["2 protein bars", "400 cal · 40P · 36C · 12F", "nocook"],
+            ["1 scoop whey + 200g Greek yoghurt", "310 cal · 44P · 14C · 8F", "nocook"],
+          ]},
+        ]
+      },
+      {
+        name: "Carb Top-up", effort: "nocook",
+        base: "1 banana + 1 apple (to reach 102g carbs)",
+        macros: { cal: 110, p: 1, c: 50, f: 0 },
+        groups: [
+          { title: "Swap the fruit", items: [
+            ["2 bananas", "210 cal · 2P · 54C · 1F", "nocook"],
+            ["150g berries + 1 banana", "160 cal · 2P · 45C · 1F", "nocook"],
+            ["1 apple + 30g raisins", "185 cal · 1P · 47C · 0F", "nocook"],
+            ["Microwave 200g sweet potato", "180 cal · 4P · 40C · 0F", "kettle"],
+          ]},
+        ]
+      },
+    ]
+  },
+  high: {
+    target: { cal: 2454, p: 176, c: 307, f: 58 },
+    note: "Fat runs low, which is fine on high-carb days. Bump oats or rice by ~30g to close the carb gap toward 307g.",
+    meals: [
+      {
+        name: "Oats & Whey", effort: "kettle",
+        base: "80g instant oats (microwave/kettle) · 1 scoop whey · 1 banana · 150ml milk",
+        macros: { cal: 560, p: 38, c: 80, f: 10 },
+        groups: [
+          { title: "Swap the carb base (~80g C)", items: [
+            ["4 Weetbix + milk (no cooking)", "250 cal · 8P · 50C · 2F", "nocook"],
+            ["Granola + Greek yoghurt + honey", "400 cal · 18P · 55C · 10F", "nocook"],
+            ["Overnight oats (made night before)", "370 cal · 14P · 60C · 7F", "nocook"],
+            ["3 slices toast + jam", "260 cal · 9P · 48C · 3F", "kettle"],
+          ]},
+          { title: "Swap the fruit", items: [
+            ["1 apple", "95 cal · 0P · 25C · 0F", "nocook"],
+            ["150g berries + 1 tsp honey", "90 cal · 1P · 22C · 0F", "nocook"],
+            ["30g raisins / dried fruit", "90 cal · 1P · 22C · 0F", "nocook"],
+          ]},
+        ]
+      },
+      {
+        name: "Chicken, Rice & Veg", effort: "kettle",
+        base: "180g rotisserie chicken · 1 microwave rice pouch · microwave steam-bag veg",
+        macros: { cal: 620, p: 52, c: 75, f: 12 },
+        groups: [
+          { title: "Swap the protein (~52g P)", items: [
+            ["180g rotisserie chicken", "300 cal · 54P · 0C · 9F", "nocook"],
+            ["2 tins tuna", "240 cal · 52P · 0C · 2F", "nocook"],
+            ["200g deli chicken slices", "260 cal · 48P · 2C · 6F", "nocook"],
+            ["200g microwave prawns", "200 cal · 48P · 0C · 2F", "kettle"],
+            ["180g lean beef (pan)", "320 cal · 50P · 0C · 14F", "stove"],
+          ]},
+          { title: "Swap the carb base (~75g C)", items: [
+            ["Microwave rice pouch (250g)", "320 cal · 6P · 68C · 2F", "kettle"],
+            ["Microwave jacket potato (300g)", "260 cal · 6P · 60C · 0F", "kettle"],
+            ["Microwave sweet potato (300g)", "270 cal · 5P · 62C · 0F", "kettle"],
+            ["2 wraps (no heating)", "300 cal · 8P · 50C · 7F", "nocook"],
+          ]},
+        ]
+      },
+      {
+        name: "Tuna / Chicken Pasta Bowl", effort: "kettle",
+        base: "1 microwave pasta pouch · 1 tin tuna · jar tomato sauce · bag salad",
+        macros: { cal: 640, p: 50, c: 90, f: 12 },
+        groups: [
+          { title: "Swap the protein (~50g P)", items: [
+            ["180g rotisserie chicken, shredded", "300 cal · 54P · 0C · 9F", "nocook"],
+            ["2 tins tuna", "240 cal · 52P · 0C · 2F", "nocook"],
+            ["200g deli chicken slices", "260 cal · 48P · 2C · 6F", "nocook"],
+            ["180g lean mince + jar sauce (pan)", "360 cal · 50P · 8C · 14F", "stove"],
+          ]},
+          { title: "Swap the carb base (~90g C)", items: [
+            ["Microwave rice pouch (250g)", "320 cal · 6P · 68C · 2F", "kettle"],
+            ["Microwave jacket potato (350g)", "300 cal · 7P · 70C · 0F", "kettle"],
+            ["2 wraps / rotis", "300 cal · 8P · 50C · 7F", "nocook"],
+            ["3 slices bread sandwich", "240 cal · 9P · 45C · 3F", "nocook"],
+          ]},
+        ]
+      },
+      {
+        name: "Protein Shake + Carb", effort: "nocook",
+        base: "2 scoops whey (or pre-made shake) + 1 banana",
+        macros: { cal: 380, p: 48, c: 50, f: 6 },
+        groups: [
+          { title: "Swap the carb top-up (~50g C)", items: [
+            ["3 rice cakes + 1 banana", "200 cal · 2P · 48C · 1F", "nocook"],
+            ["1 pre-made shake + 1 banana", "330 cal · 40P · 33C · 4F", "nocook"],
+            ["1 tbsp honey + 1 fruit", "160 cal · 1P · 42C · 0F", "nocook"],
+            ["40g dried fruit", "120 cal · 1P · 30C · 0F", "nocook"],
+          ]},
+        ]
+      },
+    ]
+  }
+};
+
+let currentDay = 'low';
+let currentFilter = 'all';
+
+function tagHtml(effort) {
+  if (effort === 'nocook') return '<span class="tag nocook">No-cook</span>';
+  if (effort === 'kettle') return '<span class="tag kettle">Microwave</span>';
+  if (effort === 'stove') return '<span class="tag stove">Stove</span>';
+  return '';
+}
+
+function passesFilter(effort) {
+  if (currentFilter === 'all') return true;
+  if (currentFilter === 'nocook') return effort === 'nocook';
+  if (currentFilter === 'kettle') return effort === 'nocook' || effort === 'kettle';
+  return true;
+}
+
+function render() {
+  const day = DATA[currentDay];
+  const t = day.target;
+
+  document.getElementById('targets').innerHTML = `
+    <div class="chip"><span class="val">${t.cal}</span><span class="lbl">kcal</span></div>
+    <div class="chip"><span class="val">${t.p}g</span><span class="lbl">protein</span></div>
+    <div class="chip"><span class="val">${t.c}g</span><span class="lbl">carbs</span></div>
+    <div class="chip"><span class="val">${t.f}g</span><span class="lbl">fat</span></div>
+  `;
+  document.getElementById('dayNote').innerHTML = `<b>Heads up:</b> ${day.note}`;
+
+  const mealsEl = document.getElementById('meals');
+  mealsEl.className = currentDay;
+  mealsEl.innerHTML = day.meals.map((m, i) => {
+    const groups = m.groups.map(g => {
+      const rows = g.items.map(([opt, mac, eff]) => {
+        const dim = passesFilter(eff) ? '' : ' dim';
+        return `<div class="swap${dim}"><span class="opt">${opt}${tagHtml(eff)}</span><span class="mac">${mac}</span></div>`;
+      }).join('');
+      return `<div class="swap-group"><h4>${g.title}</h4>${rows}</div>`;
+    }).join('');
+
+    return `
+      <div class="meal" data-i="${i}">
+        <div class="meal-head" onclick="toggle(${i})">
+          <div class="meal-num">${i+1}</div>
+          <div class="meal-title">
+            <div class="name">${m.name} ${tagHtml(m.effort)}</div>
+            <div class="macros">${m.macros.cal} cal · ${m.macros.p}P · ${m.macros.c}C · ${m.macros.f}F</div>
+          </div>
+          <div class="chev">▶</div>
+        </div>
+        <div class="meal-body">
+          <div class="base">
+            <div class="recipe">${m.base}</div>
+            <div class="mac-row">
+              <span><b>${m.macros.cal}</b> cal</span>
+              <span><b>${m.macros.p}g</b> protein</span>
+              <span><b>${m.macros.c}g</b> carbs</span>
+              <span><b>${m.macros.f}g</b> fat</span>
+            </div>
+          </div>
+          ${groups}
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function toggle(i) {
+  document.querySelector(`.meal[data-i="${i}"]`).classList.toggle('open');
+}
+function showDay(day) {
+  currentDay = day;
+  document.getElementById('btnLow').className = day === 'low' ? 'active-low' : '';
+  document.getElementById('btnHigh').className = day === 'high' ? 'active-high' : '';
+  render();
+}
+function setFilter(f) {
+  currentFilter = f;
+  document.getElementById('fAll').className = f === 'all' ? 'on' : '';
+  document.getElementById('fNocook').className = f === 'nocook' ? 'on' : '';
+  document.getElementById('fKettle').className = f === 'kettle' ? 'on' : '';
+  render();
+}
+
+render();
+
+// --- Offline support: cache everything so it works with no internet ---
+if ('serviceWorker' in navigator) {
+  const swCode = `
+    const CACHE = 'mealplan-v1';
+    self.addEventListener('install', e => { self.skipWaiting(); });
+    self.addEventListener('activate', e => { self.clients.claim(); });
+    self.addEventListener('fetch', e => {
+      e.respondWith(
+        caches.open(CACHE).then(cache =>
+          cache.match(e.request).then(hit =>
+            hit || fetch(e.request).then(resp => {
+              cache.put(e.request, resp.clone());
+              return resp;
+            }).catch(() => caches.match('./'))
+          )
+        )
+      );
+    });
+  `;
+  const blob = new Blob([swCode], { type: 'application/javascript' });
+  const swUrl = URL.createObjectURL(blob);
+  // Register the page itself into cache on load
+  navigator.serviceWorker.register(swUrl).then(() => {
+    caches.open('mealplan-v1').then(cache => {
+      cache.add(window.location.href).catch(()=>{});
+    });
+  }).catch(()=>{});
+}
+</script>
+</body>
+</html>
